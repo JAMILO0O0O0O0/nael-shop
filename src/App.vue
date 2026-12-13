@@ -1,5 +1,5 @@
 <template>
-  <div class="container">
+  <div class="container" :class="{ 'dark-theme': isDark }">
     <SiteHeader
       :lang="currentLang"
       :search-term="searchTerm"
@@ -8,10 +8,11 @@
       :t="tFn"
       @update:search-term="onSearchTermChange"
       @select-suggestion="onSelectSuggestion"
-      @change-lang="onChangeLang"
-      @open-admin="openModal"
+      @open-settings="settingsModalActive = true"
     />
 
+    <!-- ... [SearchMetaBar, CategoryBar, Grid, Pagination, Contact, ImageDialog remain exactly the same] ... -->
+    
     <SearchMetaBar
       v-if="searchTerm && searchTerm.trim() !== ''"
       :search-term="searchTerm"
@@ -48,10 +49,12 @@
       :search-term="searchTerm"
       :search-results-map="searchResultsMap"
       :lang="currentLang"
+      :is-admin="isAdminLoggedIn"
       :t="tFn"
       :get-category-name="getCategoryName"
       :format-date="formatDate"
       @open-image="openImageDialog"
+      @edit-product="onEditProduct"
     />
 
     <PaginationBar
@@ -70,15 +73,39 @@
       @close="closeImageDialog"
     />
 
+    <!-- New Settings Dialog -->
+    <SettingsDialog
+      :active="settingsModalActive"
+      :lang="currentLang"
+      :is-dark="isDark"
+      :is-admin-logged-in="isAdminLoggedIn"
+      :t="tFn"
+      @close="settingsModalActive = false"
+      @toggle-theme="toggleTheme"
+      @change-lang="onChangeLang"
+      @open-admin="openModalFromSettings"
+      @logout="onLogout"
+    />
+
+    <!-- Original Admin Modal -->
+
     <AdminModal
       :active="adminModalActive"
       :is-logged-in="isAdminLoggedIn"
       :categories="categories"
+      :editing-product="editingProduct"
       :t="tFn"
-      @close="closeModal"
+      :admin-token="adminToken"
+      api-base="/backend/api"
+      @close="adminModalActive = false; editingProduct = null"
       @login="onLogin"
       @add-category="onAddCategory"
       @add-product="onAddProduct"
+      @update-product="onUpdateProduct"
+      @delete-category="onDeleteCategory"
+      @cancel-edit="editingProduct = null"
+      @logout="onLogout"
+      @credentials-reset="onCredentialsReset"
     />
   </div>
 </template>
@@ -93,6 +120,7 @@ import PaginationBar from './components/PaginationBar.vue'
 import ContactSection from './components/ContactSection.vue'
 import ImageDialog from './components/ImageDialog.vue'
 import AdminModal from './components/AdminModal.vue'
+import SettingsDialog from './components/SettingsDialog.vue' // <-- Imported
 
 import { t as tRaw } from './i18n.js'
 import { api, setAdminToken, getAdminToken } from './api.js'
@@ -108,15 +136,35 @@ const searchTerm = ref('')
 const currentPage = ref(1)
 const isAdminLoggedIn = ref(!!getAdminToken())
 const adminModalActive = ref(false)
+const settingsModalActive = ref(false) // <-- Added
+const editingProduct = ref(null)
 const imageDialogActive = ref(false)
 const imageDialogSrc = ref('')
 const imageDialogCaption = ref('')
 const loading = ref(true)
 const errorMessage = ref('')
+const isDark = ref(false)
+
+const adminToken = ref(getAdminToken() || '')
 
 // ---------- i18n ----------
 function tFn(key) {
   return tRaw(currentLang.value, key)
+}
+
+// ---------- theme ----------
+function toggleTheme() {
+  isDark.value = !isDark.value
+  localStorage.setItem('maaz_theme', isDark.value ? 'dark' : 'light')
+  applyTheme()
+}
+
+function applyTheme() {
+  if (isDark.value) {
+    document.documentElement.classList.add('dark-mode')
+  } else {
+    document.documentElement.classList.remove('dark-mode')
+  }
 }
 
 // ---------- helpers ----------
@@ -137,7 +185,7 @@ function formatDate(iso) {
   }
 }
 
-// ---------- smart search (client-side on top of server list) ----------
+// ... [Search and Filter logic remains exactly the same, no changes needed] ...
 function smartSearch(term) {
   const q = term.trim().toLowerCase()
   if (!q) return []
@@ -176,14 +224,12 @@ function smartSearch(term) {
   return results
 }
 
-// ---------- suggestions ----------
 const suggestions = computed(() => {
   const q = searchTerm.value.trim()
   if (!q) return []
   return smartSearch(q).slice(0, 6)
 })
 
-// ---------- filtered products ----------
 const filteredProducts = computed(() => {
   let base = Array.isArray(products.value) ? products.value : []
   if (activeCategory.value !== 'all') {
@@ -206,7 +252,6 @@ const filteredProducts = computed(() => {
     })
 })
 
-// ---------- pagination ----------
 const totalPages = computed(() =>
   Math.max(1, Math.ceil(filteredProducts.value.length / PAGE_SIZE))
 )
@@ -239,19 +284,14 @@ const searchResultsMap = computed(() => {
   return map
 })
 
-// ---------- data loading ----------
 async function loadAll() {
   loading.value = true
   errorMessage.value = ''
   try {
     const [cats, prods] = await Promise.all([api.listCategories(), api.listProducts()])
-
-    // Defensive checks: ensure API returns arrays
     categories.value = Array.isArray(cats) ? cats : []
     products.value = Array.isArray(prods) ? prods : []
-
     if (!Array.isArray(prods)) {
-      console.error('API did not return an array for products:', prods)
       errorMessage.value = 'Invalid data format from server'
     }
   } catch (e) {
@@ -261,7 +301,6 @@ async function loadAll() {
   }
 }
 
-// ---------- event handlers ----------
 function onSearchTermChange(val) {
   searchTerm.value = val
   currentPage.value = 1
@@ -275,6 +314,7 @@ function onSelectSuggestion(product) {
 
 function onChangeLang(lang) {
   currentLang.value = lang
+  localStorage.setItem('maaz_lang', lang)
   document.documentElement.lang = lang
   document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr'
 }
@@ -301,7 +341,6 @@ function clearAll() {
   currentPage.value = 1
 }
 
-// ---------- image dialog ----------
 function openImageDialog({ src, caption }) {
   imageDialogSrc.value = src
   imageDialogCaption.value = caption
@@ -312,22 +351,56 @@ function closeImageDialog() {
   imageDialogSrc.value = ''
 }
 
-// ---------- admin ----------
 function openModal() {
   adminModalActive.value = true
 }
 function closeModal() {
   adminModalActive.value = false
+  editingProduct.value = null
+  
+  // Force logout when closing the modal
+  // setAdminToken('') 
+  // isAdminLoggedIn.value = false
 }
 
+// When opening admin from the settings dialog, close settings first
+function openModalFromSettings() {
+  settingsModalActive.value = false
+  openModal()
+}
+
+function onEditProduct(product) {
+  if (!isAdminLoggedIn.value) return
+  editingProduct.value = { ...product }
+  adminModalActive.value = true
+}
+
+function onCancelEdit() {
+  editingProduct.value = null
+}
+
+function onLogout() {
+  setAdminToken('')
+  adminToken.value = ''
+  isAdminLoggedIn.value = false
+  editingProduct.value = null
+  adminModalActive.value = false
+  settingsModalActive.value = false
+  alert(tFn('loggedOutMessage') || 'Logged out successfully.')
+}
 async function onLogin({ user, pass }) {
   try {
     const res = await api.login(user, pass)
     setAdminToken(res.token)
+    adminToken.value = res.token
     isAdminLoggedIn.value = true
   } catch (e) {
     alert('Invalid credentials. ' + e.message)
   }
+}
+function onCredentialsReset({ token }) {
+  adminToken.value = token
+  setAdminToken(token)
 }
 
 async function onAddCategory(name) {
@@ -346,15 +419,86 @@ async function onAddProduct(payload) {
     searchTerm.value = ''
     activeCategory.value = payload.category
     currentPage.value = 1
-    alert(`Product "${payload.name}" added!`)
+    // REMOVED ALERT HERE
+    if (payload.resolve) payload.resolve(true) // <-- Signal success
   } catch (e) {
-    alert('Could not add product: ' + e.message)
+    if (payload.resolve) payload.resolve(false) // <-- Signal failure
   }
 }
 
-// ---------- init ----------
+async function onUpdateProduct(payload) {
+  try {
+    const updated = await api.updateProduct(payload)
+    const idx = products.value.findIndex((p) => p.id === updated.id)
+    if (idx !== -1) products.value[idx] = updated
+    editingProduct.value = null
+    // REMOVED ALERT HERE
+    if (payload.resolve) payload.resolve(true) // <-- Signal success
+  } catch (e) {
+    if (payload.resolve) payload.resolve(false) // <-- Signal failure
+  }
+}
+
+async function onDeleteCategory(payload) {
+  const categoryId = typeof payload === 'string' ? payload : payload.id
+  const moveTo = typeof payload === 'string' ? '' : (payload.moveTo || '')
+  try {
+    await api.deleteCategory(categoryId, moveTo)
+    categories.value = categories.value.filter((c) => c.id !== categoryId)
+    if (moveTo) {
+      products.value = products.value.map((p) =>
+        p.category === categoryId ? { ...p, category: moveTo } : p
+      )
+      if (activeCategory.value === categoryId) activeCategory.value = moveTo
+    } else {
+      products.value = products.value.filter((p) => p.category !== categoryId)
+      if (activeCategory.value === categoryId) activeCategory.value = 'all'
+    }
+    alert(moveTo ? tFn('productsMoved') : tFn('categoryDeleted'))
+  } catch (e) {
+    alert('Could not delete category: ' + e.message)
+  }
+}
+
 onMounted(() => {
-  onChangeLang('en')
+  const savedLang = localStorage.getItem('maaz_lang')
+  onChangeLang(savedLang === 'ar' || savedLang === 'en' ? savedLang : 'en')
+
+  const savedTheme = localStorage.getItem('maaz_theme')
+  isDark.value = savedTheme === 'dark'
+  applyTheme()
+
   loadAll()
 })
 </script>
+
+<style>
+/* GLOBAL CSS VARIABLES FOR THEMING */
+:root {
+  --bg-color: #f8fafc;
+  --text-main: #0f172a;
+  --text-muted: #64748b;
+  --card-bg: #ffffff;
+  --border-color: #e2e8f0;
+  --toggle-bg: #f1f5f9;
+  --toggle-hover: #e2e8f0;
+  --primary: #2563eb;
+}
+
+html.dark-mode {
+  --bg-color: #0f172a;
+  --text-main: #f8fafc;
+  --text-muted: #94a3b8;
+  --card-bg: #1e293b;
+  --border-color: #334155;
+  --toggle-bg: #1e293b;
+  --toggle-hover: #334155;
+  --primary: #3b82f6;
+}
+
+body {
+  background-color: var(--bg-color);
+  color: var(--text-main);
+  transition: background-color 0.3s ease, color 0.3s ease;
+}
+</style>

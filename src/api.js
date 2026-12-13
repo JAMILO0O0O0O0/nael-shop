@@ -29,6 +29,7 @@ export const api = {
   // Categories
   listCategories: () => request('/api/categories.php'),
   createCategory: (name) => request('/api/categories.php', { method: 'POST', auth: true, body: { name } }),
+  deleteCategory: (id, moveTo = '') => request('/api/categories.php', { method: 'DELETE', auth: true, body: { id, move_to: moveTo } }),
 
   // Products
   listProducts: (params = {}) => {
@@ -41,6 +42,7 @@ export const api = {
     return request('/api/products.php' + (s ? `?${s}` : ''))
   },
   createProduct: (payload) => request('/api/product_create.php', { method: 'POST', auth: true, body: payload }),
+  updateProduct: (payload) => request('/api/product_update.php', { method: 'PUT', auth: true, body: payload }),
 
   // Auth
   login: (username, password) => request('/api/auth.php', { method: 'POST', body: { username, password } }),

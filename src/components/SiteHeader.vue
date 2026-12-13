@@ -1,8 +1,10 @@
 <template>
   <header>
     <div class="logo-area">
-      <div class="logo-icon"><i class="fas fa-crown"></i></div>
-      <div class="logo-text">MAAZ<span>.shop</span></div>
+      <div class="logo-icon">
+        <img src="/favicon.svg" alt="NAEL Medical Logo" />
+      </div>
+      <div class="logo-text">NAEL<span>.shop</span></div>
     </div>
 
     <div class="search-wrapper">
@@ -41,19 +43,10 @@
     </div>
 
     <div class="header-actions">
-      <div class="lang-switcher">
-        <button class="lang-btn" :class="{ active: lang === 'en' }" data-lang="en" @click="$emit('change-lang', 'en')">
-          <i class="fas fa-globe"></i> EN
-        </button>
-        <button class="lang-btn" :class="{ active: lang === 'ar' }" data-lang="ar" @click="$emit('change-lang', 'ar')">
-          <i class="fas fa-globe"></i> AR
-        </button>
-      </div>
-
-      <button class="admin-btn" @click="$emit('open-admin')">
-        <i class="fas fa-lock"></i>
-        <span>{{ t('adminBtn') }}</span>
-        <span v-if="isAdminLoggedIn" class="admin-badge">active</span>
+      <!-- One single beautiful settings button -->
+      <button class="settings-btn" @click="$emit('open-settings')">
+        <i class="fas fa-cog"></i>
+        <span class="settings-label">{{ t('settings') }}</span>
       </button>
     </div>
   </header>
@@ -70,7 +63,7 @@ const props = defineProps({
   isAdminLoggedIn: { type: Boolean, default: false },
   t: { type: Function, required: true }
 })
-const emit = defineEmits(['update:search-term', 'select-suggestion', 'change-lang', 'open-admin'])
+const emit = defineEmits(['update:search-term', 'select-suggestion', 'open-settings'])
 
 const localTerm = ref(props.searchTerm)
 const showSuggestions = ref(false)
@@ -85,8 +78,6 @@ watch(
 )
 
 function getCategoryName(id) {
-  // categories aren't passed into header in original — suggestions only use it for display.
-  // We avoid pulling categories here; the suggestion card falls back to category id.
   return id
 }
 
@@ -147,3 +138,69 @@ function outsideClick(e) {
 onMounted(() => document.addEventListener('click', outsideClick))
 onBeforeUnmount(() => document.removeEventListener('click', outsideClick))
 </script>
+
+<style scoped>
+
+.logo-icon {
+  width: 45px;
+  height: 45px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.logo-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+
+.header-actions {
+  display: flex;
+  align-items: center;
+}
+
+.settings-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: var(--toggle-bg, #f1f5f9);
+  border: 1px solid var(--border-color, #e2e8f0);
+  padding: 0.5rem 1rem;
+  border-radius: 20px;
+  color: var(--text-main, #0f172a);
+  font-weight: 600;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.settings-btn:hover {
+  background: var(--toggle-hover, #e2e8f0);
+  transform: translateY(-2px);
+}
+
+.settings-btn i {
+  font-size: 1.1rem;
+  transition: transform 0.5s ease;
+}
+
+.settings-btn:hover i {
+  transform: rotate(90deg);
+}
+
+/* Hide label on mobile if needed */
+@media (max-width: 600px) {
+  .settings-label {
+    display: none;
+  }
+  .settings-btn {
+    padding: 0.5rem;
+    border-radius: 50%;
+    width: 40px;
+    height: 40px;
+    justify-content: center;
+  }
+}
+</style>

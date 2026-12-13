@@ -5,22 +5,22 @@
       <p>{{ t('helpText') }}</p>
       <div class="contact-detail">
         <i class="fas fa-phone-alt"></i>
-        <span>+1 (800) 123‑4567 <small>toll‑free</small></span>
+        <span>+963 (940) 588‑781 <small>toll‑free</small></span>
       </div>
       <div class="contact-detail">
         <i class="fas fa-envelope"></i>
-        <span>support@maaz.shop</span>
+        <span>support@nael.shop</span>
       </div>
       <div class="contact-detail">
         <i class="fab fa-whatsapp" style="color: #25d366"></i>
         <span>
           <a
-            href="https://wa.me/15559876543?text=Hello%20MAAZ%2C%20I%20need%20help%20with%20my%20order."
+            :href="'https://wa.me/963940588781?text=' + message"
             target="_blank"
             rel="noopener"
             class="whatsapp-link"
           >
-            <i class="fab fa-whatsapp"></i> +1 (555) 987‑6543
+            <i class="fab fa-whatsapp"></i> +963 (940) 588‑781
           </a>
         </span>
       </div>
@@ -54,13 +54,14 @@
 
       <div class="map-wrap">
         <iframe
-          src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3022.215275842001!2d-74.00601508459468!3d40.71277597933019!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x89c25a165bedccab%3A0x2cb2ddf003cd2b!2sNew%20York%2C%20NY%2C%20USA!5e0!3m2!1sen!2sus!4v1690000000000!5m2!1sen!2sus"
+          src="https://maps.google.com/maps?q=36.202552,37.141661&t=&z=15&ie=UTF8&iwloc=&output=embed"
           allowfullscreen=""
           loading="lazy"
           referrerpolicy="no-referrer-when-downgrade"
           title="MAAZ shop location"
+          style="width: 100%; height: 100%; border: 0;"
         ></iframe>
-        <div class="map-badge"><i class="fas fa-map-marker-alt"></i> MAAZ · NYC</div>
+        <div class="map-badge"><i class="fas fa-map-marker-alt"></i> NAEL · Syria</div>
       </div>
       <p class="map-note">
         <i class="fas fa-info-circle"></i> <span>{{ t('mapNote') }}</span>
@@ -70,7 +71,10 @@
 </template>
 
 <script setup>
+import { ref } from 'vue';
 defineProps({
   t: { type: Function, required: true }
 })
+//href="https://wa.me/963940588781?text=Hello%20MAAZ%2C%20I%20need%20help%20with%20my%20order."
+var message = ref("مرحبا نائل ! \nأود التواصل معك بخصوص المنتجات !");
 </script>
